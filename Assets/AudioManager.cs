@@ -4,8 +4,9 @@ public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance;
 
-    [Header("Audio Source")]
+    [Header("Audio Sources")]
     public AudioSource sfxSource;
+    public AudioSource bgmSource;
 
     [Header("Audio Clips")]
     public AudioClip collectSound;
@@ -19,10 +20,26 @@ public class AudioManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+
+            // Sahnedeki iki AudioSource bileşenini otomatik bulur
+            AudioSource[] sources = GetComponents<AudioSource>();
+            if (sources.Length >= 2)
+            {
+                sfxSource = sources[0];
+                bgmSource = sources[1];
+            }
         }
         else
         {
             Destroy(gameObject);
+        }
+    }
+
+    public void SetMusicVolume(float volume)
+    {
+        if (bgmSource != null)
+        {
+            bgmSource.volume = volume;
         }
     }
 
