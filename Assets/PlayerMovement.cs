@@ -22,7 +22,7 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("Kalkan / Can Ayarları")]
     public GameObject shieldVisual;
-    public GameObject shieldBreakEffectPrefab; // Kırılma efekti prefabı
+    public GameObject shieldBreakEffectPrefab;
     public int shieldCount = 0;
 
     [Header("Mıknatıs Ayarları")]
@@ -42,6 +42,12 @@ public class PlayerMovement : MonoBehaviour
 
         if (shieldVisual != null) shieldVisual.SetActive(false);
         if (magnetVisual != null) magnetVisual.SetActive(false);
+
+        // Sahne başladığında kayıtlı skin'i uygula
+        if (ShopManager.Instance != null)
+        {
+            ShopManager.Instance.ApplySkinToPlayer();
+        }
     }
 
     void Update()
@@ -79,11 +85,9 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Dönme ve yatay fizik hızını sıfırla (Çekme bug'ını önler)
         rb.angularVelocity = Vector3.zero;
         rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
 
-        // Hedef pozisyonu hesapla ve uygula
         float newX = rb.position.x + (horizontalInput * activeStrafeSpeed * Time.fixedDeltaTime);
         float newZ = rb.position.z + (currentSpeed * Time.fixedDeltaTime);
 
@@ -99,19 +103,16 @@ public class PlayerMovement : MonoBehaviour
             {
                 shieldCount--;
 
-                // 1. Kalkan kırılma efektini oyuncunun konumunda oluştur
                 if (shieldBreakEffectPrefab != null)
                 {
                     Instantiate(shieldBreakEffectPrefab, transform.position, Quaternion.identity);
                 }
 
-                // 2. Çarpışma sesini çal
                 if (AudioManager.Instance != null)
                 {
                     AudioManager.Instance.PlayCrashSound();
                 }
 
-                // 3. Engeli yok et ve kamerayı salla
                 Destroy(collision.gameObject);
 
                 if (CameraShake.Instance != null)
@@ -119,7 +120,6 @@ public class PlayerMovement : MonoBehaviour
                     CameraShake.Instance.Shake(0.18f, 0.25f);
                 }
 
-                // Kalkan hakkı bittiyse cam küreyi kapat
                 if (shieldCount <= 0 && shieldVisual != null)
                 {
                     shieldVisual.SetActive(false);

@@ -3,8 +3,10 @@ using UnityEngine;
 
 public class RoadSpawner : MonoBehaviour
 {
-    [Header("Kalıplar ve Oyuncu")]
-    public GameObject roadTilePrefab;
+    [Header("Yol Prefabi")]
+    public GameObject straightRoadPrefab;
+
+    [Header("Toplanabilir ve Engeller")]
     public GameObject obstaclePrefab;
     public GameObject crystalPrefab;
     public GameObject shieldPrefab;
@@ -12,18 +14,19 @@ public class RoadSpawner : MonoBehaviour
     public Transform player;
 
     [Header("Ayar Değerleri")]
-    public float tileLength = 30f;
-    public int initialTilesCount = 5;
-    public float safeDeleteDistance = 35f;
+    public int initialTilesCount = 7;
+    public float safeDeleteDistance = 50f;
 
     [Header("Power-Up Ayarları")]
     [Range(0, 100)] public float shieldSpawnChance = 10f;
     [Range(0, 100)] public float magnetSpawnChance = 10f;
 
-    private float nextSpawnZ = 0f;
+    private Vector3 nextSpawnPosition = Vector3.zero;
     private List<GameObject> activeTiles = new List<GameObject>();
-    private List<GameObject> activeItems = new List<GameObject>(); // Üretilen tüm engel ve ödüller
-    private readonly float[] lanes = { -2f, 0f, 2f };
+    private List<GameObject> activeItems = new List<GameObject>();
+
+    // Kenarlara ve birbirine tam oturan şeritler
+    private readonly float[] lanes = { -2.33f, 0f, 2.33f };
 
     void Start()
     {
@@ -35,21 +38,23 @@ public class RoadSpawner : MonoBehaviour
 
     void Update()
     {
-        // Yeni yol üretimi
-        if (player != null && player.position.z + (initialTilesCount * tileLength / 2) > nextSpawnZ)
+        if (player == null) return;
+
+        // Oyuncu yaklaştıkça yeni yol parçası ekle
+        if (Vector3.Distance(player.position, nextSpawnPosition) < 140f)
         {
             SpawnTile(true);
         }
 
-        // Arkada kalan yolları silme
-        if (player != null && activeTiles.Count > 0 && player.position.z - activeTiles[0].transform.position.z > safeDeleteDistance)
+        // Arkada kalan yolları temizle
+        if (activeTiles.Count > 0 && player.position.z - activeTiles[0].transform.position.z > safeDeleteDistance)
         {
             Destroy(activeTiles[0]);
             activeTiles.RemoveAt(0);
         }
 
-        // Arkada kalan nesneleri (engel, yem, güçlendirici) temizleme
-        if (player != null && activeItems.Count > 0)
+        // Arkada kalan eşyaları temizle
+        if (activeItems.Count > 0)
         {
             for (int i = activeItems.Count - 1; i >= 0; i--)
             {
@@ -66,85 +71,82 @@ public class RoadSpawner : MonoBehaviour
         }
     }
 
-    void SpawnTile(bool spawnObstacle)
+    void SpawnTile(bool canSpawnObstacle)
     {
-        GameObject tile = Instantiate(roadTilePrefab, new Vector3(0, 0, nextSpawnZ), Quaternion.identity);
+        // Sadece düz yol üret
+        GameObject tile = Instantiate(straightRoadPrefab, nextSpawnPosition, Quaternion.identity);
         activeTiles.Add(tile);
 
-        if (spawnObstacle)
+        RoadTile tileScript = tile.GetComponent<RoadTile>();
+        if (tileScript != null && tileScript.endPoint != null)
         {
-            int pattern = Random.Range(0, 2);
+            nextSpawnPosition = tileScript.endPoint.position;
+        }
+        else
+        {
+            nextSpawnPosition += new Vector3(0, 0, 30f);
+        }
 
-            if (pattern == 0)
+        if (canSpawnObstacle)
+        {
+            SpawnPatterns(tile.transform);
+        }
+    }
+
+    void SpawnPatterns(Transform roadParent)
+    {
+        int pattern = Random.Range(0, 2);
+
+        if (pattern == 0)
+        {
+            // İki engel + bir açık şerit
+            int openLane = Random.Range(0, lanes.Length);
+            for (int i = 0; i < lanes.Length; i++)
             {
-                // DESEN 1: Çiftli Engel + 1 Açık Şerit
-                int openLane = Random.Range(0, lanes.Length);
-
-                for (int i = 0; i < lanes.Length; i++)
-                {
-                    if (i != openLane)
-                    {
-                        SpawnObstacle(lanes[i], nextSpawnZ);
-                    }
-                    else
-                    {
-                        SpawnReward(lanes[i], nextSpawnZ);
-                    }
-                }
+                if (i != openLane)
+                    SpawnItem(obstaclePrefab, lanes[i], 0.3f, 15f, roadParent);
+                else
+                    SpawnReward(lanes[i], 15f, roadParent);
             }
-            else
+        }
+        else
+        {
+            // Zikzak düzeni
+            int lane1 = Random.Range(0, lanes.Length);
+            int lane2;
+            do { lane2 = Random.Range(0, lanes.Length); } while (lane2 == lane1);
+
+            SpawnItem(obstaclePrefab, lanes[lane1], 0.3f, 10f, roadParent);
+            SpawnItem(obstaclePrefab, lanes[lane2], 0.3f, 22f, roadParent);
+
+            for (int i = 0; i < lanes.Length; i++)
             {
-                // DESEN 2: Zikzak Düzeni
-                int lane1 = Random.Range(0, lanes.Length);
-                int lane2;
-                do { lane2 = Random.Range(0, lanes.Length); } while (lane2 == lane1);
-
-                SpawnObstacle(lanes[lane1], nextSpawnZ - 5f);
-                SpawnObstacle(lanes[lane2], nextSpawnZ + 7f);
-
-                for (int i = 0; i < lanes.Length; i++)
+                if (i != lane1 && i != lane2)
                 {
-                    if (i != lane1 && i != lane2)
-                    {
-                        SpawnReward(lanes[i], nextSpawnZ + 1f);
-                        break;
-                    }
+                    SpawnReward(lanes[i], 16f, roadParent);
+                    break;
                 }
             }
         }
-
-        nextSpawnZ += tileLength;
     }
 
-    void SpawnObstacle(float x, float z)
+    void SpawnItem(GameObject prefab, float localX, float localY, float localZ, Transform parent)
     {
-        if (obstaclePrefab == null) return;
-        Vector3 pos = new Vector3(x, 0.5f, z);
-        GameObject obs = Instantiate(obstaclePrefab, pos, Quaternion.identity);
-        activeItems.Add(obs);
+        if (prefab == null) return;
+        Vector3 localPos = new Vector3(localX, localY, localZ);
+        GameObject item = Instantiate(prefab, parent.TransformPoint(localPos), parent.rotation);
+        activeItems.Add(item);
     }
 
-    void SpawnReward(float x, float z)
+    void SpawnReward(float localX, float localZ, Transform parent)
     {
         float roll = Random.Range(0f, 100f);
 
         if (shieldPrefab != null && roll < shieldSpawnChance)
-        {
-            Vector3 pos = new Vector3(x, 0.6f, z);
-            GameObject s = Instantiate(shieldPrefab, pos, Quaternion.identity);
-            activeItems.Add(s);
-        }
+            SpawnItem(shieldPrefab, localX, 0.5f, localZ, parent);
         else if (magnetPrefab != null && roll < (shieldSpawnChance + magnetSpawnChance))
-        {
-            Vector3 pos = new Vector3(x, 0.6f, z);
-            GameObject m = Instantiate(magnetPrefab, pos, Quaternion.identity);
-            activeItems.Add(m);
-        }
+            SpawnItem(magnetPrefab, localX, 0.5f, localZ, parent);
         else if (crystalPrefab != null)
-        {
-            Vector3 pos = new Vector3(x, 1.5f, z);
-            GameObject c = Instantiate(crystalPrefab, pos, Quaternion.identity);
-            activeItems.Add(c);
-        }
+            SpawnItem(crystalPrefab, localX, 0.8f, localZ, parent);
     }
 }

@@ -14,6 +14,11 @@ public class AudioManager : MonoBehaviour
     public AudioClip shieldSound;
     public AudioClip magnetSound;
 
+    [Header("Shop Audio Clips")]
+    public AudioClip buttonClickSound;
+    public AudioClip buySuccessSound;
+    public AudioClip equipSound;
+
     void Awake()
     {
         if (Instance == null)
@@ -72,6 +77,31 @@ public class AudioManager : MonoBehaviour
         if (sfxSource != null && magnetSound != null)
         {
             sfxSource.PlayOneShot(magnetSound);
+        }
+    }
+
+    // Market Sesleri
+    public void PlayButtonClickSound()
+    {
+        if (sfxSource != null && buttonClickSound != null)
+        {
+            sfxSource.PlayOneShot(buttonClickSound);
+        }
+    }
+
+    public void PlayBuySuccessSound()
+    {
+        if (sfxSource != null && buySuccessSound != null)
+        {
+            sfxSource.PlayOneShot(buySuccessSound);
+        }
+    }
+
+    public void PlayEquipSound()
+    {
+        if (sfxSource != null && equipSound != null)
+        {
+            sfxSource.PlayOneShot(equipSound);
         }
     }
 }

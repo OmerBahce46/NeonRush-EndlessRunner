@@ -11,7 +11,7 @@ public class Crystal : MonoBehaviour
     private bool isBeingPulled = false;
 
     [Header("Görsel Efekt")]
-    public GameObject collectEffectPrefab; // Prefab yuvası
+    public GameObject collectEffectPrefab;
 
     void Update()
     {
@@ -50,7 +50,8 @@ public class Crystal : MonoBehaviour
     {
         if (ScoreManager.Instance != null)
         {
-            ScoreManager.Instance.AddScore(1);
+            ScoreManager.Instance.AddScore(1);     // Anlık mesafe/bonus skoru
+            ScoreManager.Instance.AddCrystal(1);   // Kalıcı market parası (PlayerPrefs)
         }
 
         if (AudioManager.Instance != null)
@@ -58,7 +59,7 @@ public class Crystal : MonoBehaviour
             AudioManager.Instance.PlayCollectSound();
         }
 
-        // Parçacık efektini kristalin olduğu noktada patlat
+        // Efekt patlatma
         if (collectEffectPrefab != null)
         {
             Instantiate(collectEffectPrefab, transform.position, Quaternion.identity);
